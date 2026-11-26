@@ -1,6 +1,7 @@
 #include "client_gui_session.h"
 #include "client_page.h"
 #include "lan_addr.h"
+#include "proxy_forward.h"
 #include "room_mgr.h"
 #include "roomclient.h"
 #include "roomudp.h"
@@ -20,7 +21,79 @@
 #include <windows.h>
 #endif
 
-int RunClientWindow(const char* pConfig, const std::string& sServer, int iPort, const std::string& sBind)
+namespace
+{
+bool ReadProxyArgs(const std::string& sRequest, std::string& sHost, int& iPort)
+{
+	Json::CharReaderBuilder stBuilder;
+	std::unique_ptr<Json::CharReader> pReader(stBuilder.newCharReader());
+	Json::Value stArgs;
+	std::string sError;
+	if (!pReader->parse(sRequest.data(), sRequest.data() + sRequest.size(), &stArgs, &sError) || !stArgs.isArray() || stArgs.size() < 2)
+	{
+		return false;
+	}
+	sHost = stArgs[0].asString();
+	iPort = atoi(stArgs[1].asString().c_str());
+	return !sHost.empty() && iPort > 0 && iPort <= 65535;
+}
+
+::OI::RpcData::ClientView MakeClientView(bool bJoined)
+{
+	RoomMgr::View stView = RoomMgr::GetInstance().Current();
+	const char* pState = "未加入";
+	if (stView.bLeaving)
+	{
+		pState = "正在退出";
+	}
+	else if (!stView.bArmed && !stView.bJoined)
+	{
+		pState = "未加入";
+	}
+	else if (bJoined && !RoomClient::GetInstance().IsConnect())
+	{
+		pState = "正在连接服务器";
+	}
+	else if (bJoined && RoomMgr::GetInstance().JoinCode() == ::OI::RpcData::ROOM_ERR_FULL)
+	{
+		pState = "房间已满";
+	}
+	else if (bJoined && !stView.bJoined)
+	{
+		pState = "正在加入";
+	}
+	else if (stView.bJoined && stView.sPeer.empty())
+	{
+		pState = "房间里还没有别人";
+	}
+	else if (stView.bTcp)
+	{
+		pState = "TCP 转发";
+	}
+	else if (stView.bDirect)
+	{
+		pState = "直连";
+	}
+	else if (stView.bJoined)
+	{
+		pState = "服务器转发";
+	}
+	::OI::RpcData::ClientView stStatus;
+	stStatus.sState = pState;
+	stStatus.sVirt = stView.bJoined ? ::Lan::Ipv4::Text(stView.iVirtualIp) : "-";
+	stStatus.sPeer = stView.sPeer.empty() ? "-" : stView.sPeer;
+	stStatus.sMembers = stView.sPeer.empty() ? "-" : stView.sPeer;
+	stStatus.sLocal = bJoined ? std::to_string(RoomUdp::GetInstance().LocalPort()) : "-";
+	stStatus.sTcp = bJoined ? RoomClient::GetInstance().GetStrIP() + ":" + RoomClient::GetInstance().GetStrPort() : "-";
+	stStatus.sNic = TunMgr::GetInstance().Status();
+	stStatus.sMode = !stView.bJoined ? "" : (stView.bTcp ? "tcp" : "udp");
+	stStatus.sResult = ProxyForward::GetInstance().Status();
+	ProxyForward::GetInstance().WriteSockets(stStatus);
+	return stStatus;
+}
+}
+
+int RunClientWindow(const char* pConfig, const std::string& sServer, int iPort, const std::string& sBind, const std::string& sProxy)
 {
 	int iCode = ::OI::Base::StartFramework(pConfig);
 	if (iCode != 0)
@@ -168,58 +241,42 @@ int RunClientWindow(const char* pConfig, const std::string& sServer, int iPort, 
 		});
 		stWindow.bind("roomState", [&](const std::string&) -> std::string
 		{
-			RoomMgr::View stView = RoomMgr::GetInstance().Current();
-			const char* pState = "未加入";
-			if (stView.bLeaving)
-			{
-				pState = "正在退出";
-			}
-			else if (!stView.bArmed && !stView.bJoined)
-			{
-				pState = "未加入";
-			}
-			else if (bJoined.load() && !RoomClient::GetInstance().IsConnect())
-			{
-				pState = "正在连接服务器";
-			}
-			else if (bJoined.load() && RoomMgr::GetInstance().JoinCode() == ::OI::RpcData::ROOM_ERR_FULL)
-			{
-				pState = "房间已满";
-			}
-			else if (bJoined.load() && !stView.bJoined)
-			{
-				pState = "正在加入";
-			}
-			else if (stView.bJoined && stView.sPeer.empty())
-			{
-				pState = "房间里还没有别人";
-			}
-			else if (stView.bTcp)
-			{
-				pState = "TCP 转发";
-			}
-			else if (stView.bDirect)
-			{
-				pState = "直连";
-			}
-			else if (stView.bJoined)
-			{
-				pState = "服务器转发";
-			}
-			Json::Value stStatus(Json::objectValue);
-			stStatus["state"] = pState;
-			stStatus["virt"] = stView.bJoined ? ::Lan::Ipv4::Text(stView.iVirtualIp) : "-";
-			stStatus["peer"] = stView.sPeer.empty() ? "-" : stView.sPeer;
-			stStatus["members"] = stView.sPeer.empty() ? "-" : stView.sPeer;
-			stStatus["local"] = bJoined.load() ? std::to_string(RoomUdp::GetInstance().LocalPort()) : "-";
-			stStatus["tcp"] = bJoined.load() ? RoomClient::GetInstance().GetStrIP() + ":" + RoomClient::GetInstance().GetStrPort() : "-";
-			stStatus["nic"] = TunMgr::GetInstance().Status();
-			stStatus["mode"] = !stView.bJoined ? "" : (stView.bTcp ? "tcp" : "udp");
-			Json::StreamWriterBuilder stWriter;
-			stWriter["indentation"] = "";
-			return Json::writeString(stWriter, stStatus);
+			return MakeClientView(bJoined.load()).ToJson();
 		});
-		stWindow.set_html(ClientPage(sServer, iPort, sMac));
+		stWindow.bind("applyForward", [&](const std::string& sRequest) -> std::string
+		{
+			std::string sHost;
+			int iProxyPort = 0;
+			if (!ReadProxyArgs(sRequest, sHost, iProxyPort))
+			{
+				ProxyForward::GetInstance().Start("");
+			}
+			else
+			{
+				ProxyForward::GetInstance().Start(sHost + ":" + std::to_string(iProxyPort));
+			}
+			return MakeClientView(bJoined.load()).ToJson();
+		});
+		stWindow.bind("cancelForward", [&](const std::string&) -> std::string
+		{
+			ProxyForward::GetInstance().Stop();
+			return MakeClientView(bJoined.load()).ToJson();
+		});
+		stWindow.bind("countSockets", [&](const std::string& sRequest) -> std::string
+		{
+			std::string sHost;
+			int iProxyPort = 0;
+			if (!ReadProxyArgs(sRequest, sHost, iProxyPort))
+			{
+				ProxyForward::GetInstance().CountSockets("", 0);
+			}
+			else
+			{
+				ProxyForward::GetInstance().CountSockets(sHost, iProxyPort);
+			}
+			return MakeClientView(bJoined.load()).ToJson();
+		});
+		stWindow.set_html(ClientPage(sServer, iPort, sMac, sProxy));
 #ifdef _WIN32
 		HWND hConsole = GetConsoleWindow();
 		if (hConsole != NULL)
@@ -237,6 +294,7 @@ int RunClientWindow(const char* pConfig, const std::string& sServer, int iPort, 
 		{
 			stJoin.join();
 		}
+		ProxyForward::GetInstance().Stop();
 		TunMgr::GetInstance().Stop();
 		RoomMgr::GetInstance().Stop();
 		::OI::Thread::ThreadPool::GetInstance().RequestStop(0);
@@ -253,6 +311,7 @@ int RunClientWindow(const char* pConfig, const std::string& sServer, int iPort, 
 		{
 			stJoin.join();
 		}
+		ProxyForward::GetInstance().Stop();
 		::OI::Base::StopFramework();
 		return 1;
 	}

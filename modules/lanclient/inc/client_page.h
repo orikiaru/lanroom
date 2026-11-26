@@ -41,6 +41,12 @@ inline const char* ClientPageSource()
   button { height: 36px; padding: 0 18px; border: 0; border-radius: 8px; background: #175cd3; color: #fff; font: inherit; cursor: pointer; }
   button.leave { background: #b42318; }
   button:disabled { background: #98a2b3; cursor: default; }
+  .tabs { display: flex; gap: 8px; margin: 0 0 18px; }
+  .tab { height: 32px; padding: 0 14px; border: 1px solid #d0d5dd; border-radius: 999px; background: #fff; color: #344054; }
+  .tab.on { background: #175cd3; color: #fff; border-color: #175cd3; }
+  .page[hidden] { display: none; }
+  .actions { display: flex; gap: 8px; margin-top: 16px; }
+  button.ghost { background: #fff; color: #344054; border: 1px solid #d0d5dd; }
   .err { min-height: 20px; margin-top: 8px; color: #b42318; font-size: 13px; }
   section { margin-top: 22px; padding: 16px 18px; background: #fff; border: 1px solid #e4e7ec; border-radius: 12px; }
   .state { font-size: 18px; font-weight: 650; }
@@ -53,6 +59,11 @@ inline const char* ClientPageSource()
 <body>
 <main>
   <h1>lanroom</h1>
+  <div class="tabs">
+    <button type="button" class="tab on" data-tab="room">房间</button>
+    <button type="button" class="tab" data-tab="proxy">本地代理转发</button>
+  </div>
+  <div class="page" id="page-room">
   <p class="sub">同一个房间里的两台机器，打通后直连，打不通就由服务器转发。</p>
   <label>房间</label>
   <input id="room" autocomplete="off">
@@ -70,6 +81,25 @@ inline const char* ClientPageSource()
     <div class="state" id="state">未加入</div>
     <div class="meta" id="meta"></div>
   </section>
+  </div>
+  <div class="page" id="page-proxy" hidden>
+    <p class="sub">本机外网流量转到已经在听的 HTTP 代理。确定后才开始，取消就停。</p>
+    <div class="split">
+      <div><label>代理地址</label><input id="proxy-host" autocomplete="off"></div>
+      <div><label>端口</label><input id="proxy-port" inputmode="numeric"></div>
+    </div>
+    <div class="actions">
+      <button type="button" id="proxy-apply">确定</button>
+      <button type="button" id="proxy-cancel" class="leave">取消</button>
+      <button type="button" id="proxy-count" class="ghost">检测套接字</button>
+    </div>
+    <section>
+      <label>结果</label>
+      <div class="state" id="forward">未启动</div>
+      <label>套接字</label>
+      <div class="meta" id="socks">尚未检测</div>
+    </section>
+  </div>
 </main>
 <script>
 const room = document.getElementById("room");
@@ -90,45 +120,94 @@ function asObject(raw) {
 function paint(v) {
   v = asObject(v);
   state.className = "state";
-  state.textContent = v.state || "未加入";
-  if (v.state === "直连") state.classList.add("direct");
-  else if (v.state === "服务器转发" || v.state === "TCP 转发") state.classList.add("relay");
-  else if (v.state === "正在加入" || v.state === "正在连接服务器" || v.state === "房间已满") state.classList.add("wait");
+  state.textContent = v.sState || "未加入";
+  if (v.sState === "直连") state.classList.add("direct");
+  else if (v.sState === "服务器转发" || v.sState === "TCP 转发") state.classList.add("relay");
+  else if (v.sState === "正在加入" || v.sState === "正在连接服务器" || v.sState === "房间已满") state.classList.add("wait");
   document.getElementById("meta").textContent =
-    "虚拟网卡  " + (v.nic || "-") + "\n控制连接  " + (v.tcp || "-") + "\n转发  " + (v.mode === "tcp" ? "TCP" : (v.mode === "udp" ? "UDP" : "-")) + "\n虚拟地址  " + (v.virt || "-") + "\n成员  " + (v.members || "-") + "\n本机端口  " + (v.local || "-");
-  if (v.mode === "tcp") tcp.checked = true;
-  const inside = v.state === "直连" || v.state === "服务器转发" || v.state === "TCP 转发" || v.state === "房间里还没有别人";
+    "虚拟网卡  " + (v.sNic || "-") + "\n控制连接  " + (v.sTcp || "-") + "\n转发  " + (v.sMode === "tcp" ? "TCP" : (v.sMode === "udp" ? "UDP" : "-")) + "\n虚拟地址  " + (v.sVirt || "-") + "\n成员  " + (v.sMembers || "-") + "\n本机端口  " + (v.sLocal || "-");
+  if (Object.prototype.hasOwnProperty.call(v, "sResult")) {
+    const forward = document.getElementById("forward");
+    forward.className = "state";
+    forward.textContent = v.sResult || "未启动";
+    if (v.sResult && v.sResult.indexOf("转发到") === 0) forward.classList.add("direct");
+    else if (v.sResult) forward.classList.add("relay");
+  }
+  if (Object.prototype.hasOwnProperty.call(v, "iSocketChecked")) {
+    const socks = document.getElementById("socks");
+    if (v.sSocketResult) socks.textContent = v.sSocketResult;
+    else if (!v.iSocketChecked) socks.textContent = "尚未检测";
+    else socks.textContent = "已建立 " + v.iEstablished + "，FIN_WAIT " + v.iFinWait + "，TIME_WAIT " + v.iTimeWait + "，合计 " + v.iSocketTotal;
+  }
+  if (v.sMode === "tcp") tcp.checked = true;
+  const inside = v.sState === "直连" || v.sState === "服务器转发" || v.sState === "TCP 转发" || v.sState === "房间里还没有别人";
   room.disabled = inside;
   server.disabled = inside;
   port.disabled = inside;
   tcp.disabled = inside;
   join.textContent = inside ? "退出" : "加入";
   join.className = inside ? "leave" : "";
-  join.disabled = v.state === "正在加入" || v.state === "正在连接服务器" || v.state === "正在退出";
+  join.disabled = v.sState === "正在加入" || v.sState === "正在连接服务器" || v.sState === "正在退出";
 }
 join.addEventListener("click", async () => {
   document.getElementById("err").textContent = "";
   if (join.textContent === "退出") {
-    paint({state: "正在退出"});
+    paint({sState: "正在退出"});
     try {
       const err = await window.leave();
       document.getElementById("err").textContent = err || "";
-      if (!err) paint({state: "未加入"});
+      if (!err) paint({sState: "未加入"});
     } catch (e) {
       document.getElementById("err").textContent = String(e);
-      paint({state: "未加入"});
+      paint({sState: "未加入"});
     }
     return;
   }
-  paint({state: "正在加入"});
+  paint({sState: "正在加入"});
   try {
     const err = await window.join(room.value, server.value, port.value, tcp.checked ? "1" : "0");
     document.getElementById("err").textContent = err || "";
-    if (err) paint({state: "未加入"});
+    if (err) paint({sState: "未加入"});
   } catch (e) {
     document.getElementById("err").textContent = String(e);
-    paint({state: "未加入"});
+    paint({sState: "未加入"});
   }
+});
+document.querySelectorAll(".tab").forEach((button) => {
+  button.addEventListener("click", () => {
+    document.querySelectorAll(".tab").forEach((item) => item.classList.toggle("on", item === button));
+    document.getElementById("page-room").hidden = button.dataset.tab !== "room";
+    document.getElementById("page-proxy").hidden = button.dataset.tab !== "proxy";
+  });
+});
+document.getElementById("proxy-host").value = __PROXY_HOST__;
+document.getElementById("proxy-port").value = __PROXY_PORT__;
+function proxyBusy(bBusy) {
+  document.getElementById("proxy-apply").disabled = bBusy;
+  document.getElementById("proxy-cancel").disabled = bBusy;
+  document.getElementById("proxy-count").disabled = bBusy;
+}
+async function runProxy(fnAction) {
+  proxyBusy(true);
+  try {
+    paint(await fnAction());
+  } catch (e) {
+    document.getElementById("forward").textContent = String(e);
+  }
+  proxyBusy(false);
+}
+document.getElementById("proxy-apply").addEventListener("click", () => {
+  const sHost = document.getElementById("proxy-host").value.trim();
+  const sPort = document.getElementById("proxy-port").value.trim();
+  runProxy(() => window.applyForward(sHost, sPort));
+});
+document.getElementById("proxy-cancel").addEventListener("click", () => {
+  runProxy(() => window.cancelForward());
+});
+document.getElementById("proxy-count").addEventListener("click", () => {
+  const sHost = document.getElementById("proxy-host").value.trim();
+  const sPort = document.getElementById("proxy-port").value.trim();
+  runProxy(() => window.countSockets(sHost, sPort));
 });
 setInterval(async () => {
   try {
@@ -137,13 +216,13 @@ setInterval(async () => {
     document.getElementById("err").textContent = String(e);
   }
 }, 400);
-paint({state: "未加入"});
+paint({sState: "未加入"});
 </script>
 </body>
 </html>)page";
 }
 
-inline std::string ClientPage(const std::string& sServer, int iPort, const std::string& sMac)
+inline std::string ClientPage(const std::string& sServer, int iPort, const std::string& sMac, const std::string& sProxy)
 {
 	std::string sPage = ClientPageSource();
 	auto fnPut = [&sPage](const char* pKey, const std::string& sValue)
@@ -155,8 +234,18 @@ inline std::string ClientPage(const std::string& sServer, int iPort, const std::
 			sPage.replace(iAt, sToken.size(), sValue);
 		}
 	};
+	std::string sProxyHost = "127.0.0.1";
+	std::string sProxyPort = "7890";
+	size_t iColon = sProxy.rfind(':');
+	if (iColon != std::string::npos && iColon > 0 && iColon + 1 < sProxy.size())
+	{
+		sProxyHost = sProxy.substr(0, iColon);
+		sProxyPort = sProxy.substr(iColon + 1);
+	}
 	fnPut("__SERVER__", QuoteJs(sServer));
 	fnPut("__PORT__", QuoteJs(std::to_string(iPort > 0 ? iPort : 17000)));
 	fnPut("__MAC__", QuoteJs(sMac));
+	fnPut("__PROXY_HOST__", QuoteJs(sProxyHost));
+	fnPut("__PROXY_PORT__", QuoteJs(sProxyPort));
 	return sPage;
 }

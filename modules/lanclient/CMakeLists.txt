@@ -8,6 +8,7 @@ set(MODULE_SRCS
 	src/nic_mgr.cpp
 	src/nic_session.cpp
 	src/tun_mgr.cpp
+	src/proxy_forward.cpp
 	${CMAKE_SOURCE_DIR}/modules/include/lan_addr.cpp
 )
 add_executable(lanclient ${MODULE_SRCS})

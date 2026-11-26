@@ -20,6 +20,7 @@ int main(int iArgumentCount, char* vArguments[])
 	std::string sBind = "0.0.0.0";
 	int iServerPort = 17000;
 	int iNicPort = 0;
+	std::string sProxy = "127.0.0.1:7890";
 	bool bDrop = false;
 	bool bTcp = false;
 	for (int iIndex = 1; iIndex < iArgumentCount; ++iIndex)
@@ -61,12 +62,16 @@ int main(int iArgumentCount, char* vArguments[])
 		{
 			bTcp = true;
 		}
+		else if (sArg == "--proxy" && iIndex + 1 < iArgumentCount)
+		{
+			sProxy = vArguments[++iIndex];
+		}
 	}
 	if (sRoom.empty())
 	{
 #if defined(_WIN32) || defined(__APPLE__)
 		ClientGui stGui;
-		return stGui.Run(pConfig, sServer, iServerPort, sBind);
+		return stGui.Run(pConfig, sServer, iServerPort, sBind, sProxy);
 #else
 		fprintf(stderr, "usage: lanroom-client --room name --mac aa:bb:cc:dd:ee:ff --nic-port N [--bind ip] [--server ip] [--server-port N]\n");
 		return 2;

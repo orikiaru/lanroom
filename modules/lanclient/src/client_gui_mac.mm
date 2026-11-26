@@ -82,7 +82,7 @@ bool RelaunchElevated()
 }
 }
 
-int ClientGui::Run(const char* pConfig, const std::string& sServer, int iPort, const std::string& sBind)
+int ClientGui::Run(const char* pConfig, const std::string& sServer, int iPort, const std::string& sBind, const std::string& sProxy)
 {
 	if (geteuid() != 0)
 	{
@@ -93,5 +93,5 @@ int ClientGui::Run(const char* pConfig, const std::string& sServer, int iPort, c
 		}
 		return 0;
 	}
-	return RunClientWindow(pConfig, sServer, iPort, sBind);
+	return RunClientWindow(pConfig, sServer, iPort, sBind, sProxy);
 }

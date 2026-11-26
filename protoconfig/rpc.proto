@@ -118,6 +118,25 @@ rpcdata RoomCastRes {
     0 string sRoom;
 }
 
+// 窗口快照，不走网络。标了 json，界面直接 ToJson。
+rpcdata ClientView json {
+    0 string sState;
+    1 string sVirt;
+    2 string sPeer;
+    3 string sMembers;
+    4 string sLocal;
+    5 string sTcp;
+    6 string sNic;
+    7 string sMode;
+    8 string sResult;
+    9 int32_t iEstablished;
+    10 int32_t iFinWait;
+    11 int32_t iTimeWait;
+    12 int32_t iSocketTotal;
+    13 int32_t iSocketChecked;
+    14 string sSocketResult;
+}
+
 errordef RoomError {
     ROOM_ERR_FULL = 4201;
 }
