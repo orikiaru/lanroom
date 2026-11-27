@@ -6,7 +6,6 @@
 #include "oi_app.h"
 #include "oi_base.h"
 #include "oi_log.h"
-#include <exception>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string>
@@ -14,6 +13,11 @@
 int main(int iArgumentCount, char* vArguments[])
 {
 	const char* pConfig = "config/client.toml";
+	int32_t iCode = ::OI::Base::ParseConfigArgument(iArgumentCount, vArguments, pConfig);
+	if (iCode != OI_OK)
+	{
+		return iCode;
+	}
 	std::string sServer = "120.48.43.244";
 	std::string sRoom;
 	std::string sMac;
@@ -26,11 +30,7 @@ int main(int iArgumentCount, char* vArguments[])
 	for (int iIndex = 1; iIndex < iArgumentCount; ++iIndex)
 	{
 		std::string sArg = vArguments[iIndex];
-		if (sArg == "--config" && iIndex + 1 < iArgumentCount)
-		{
-			pConfig = vArguments[++iIndex];
-		}
-		else if (sArg == "--server" && iIndex + 1 < iArgumentCount)
+		if (sArg == "--server" && iIndex + 1 < iArgumentCount)
 		{
 			sServer = vArguments[++iIndex];
 		}
@@ -77,64 +77,44 @@ int main(int iArgumentCount, char* vArguments[])
 		return 2;
 #endif
 	}
-	int iCode = ::OI::Base::StartFramework(pConfig);
-	if (iCode != 0)
-	{
-		return iCode;
-	}
-	if (::OI::Log::Init() != OI_OK)
-	{
-		::OI::Log::InitLocal(NULL);
-	}
-	iCode = [&]() -> int32_t
-	{
-		try
-		{
-			if (!RoomMgr::GetInstance().Prepare(sRoom, sMac, sServer, (uint16_t)iServerPort, bDrop, bTcp) || !NicMgr::GetInstance().Listen((uint16_t)iNicPort))
-			{
-				fprintf(stderr, "usage: lanroom-client --room name --mac aa:bb:cc:dd:ee:ff --nic-port N [--bind ip] [--server ip] [--server-port N]\n");
-				return 2;
-			}
-			if ((iCode = RoomUdp::GetInstance().Init(sBind)) != OI_OK || (iCode = RoomUdp::GetInstance().StartServer()) != OI_OK)
-			{
-				fprintf(stderr, "udp bind failed code=%d\n", iCode);
-				return 1;
-			}
-			printf("lanroom client port %u\n", RoomUdp::GetInstance().LocalPort());
-			fflush(stdout);
-			if ((iCode = RoomClient::GetInstance().Init()) != OI_OK)
-			{
-				fprintf(stderr, "RoomClient Init error code=%d\n", iCode);
-				return 1;
-			}
-			if ((iCode = RoomClient::GetInstance().UseHost(sServer)) != OI_OK ||
-			    (iCode = RoomClient::GetInstance().Start()) != OI_OK)
-			{
-				fprintf(stderr, "RoomClient start failed code=%d\n", iCode);
-				return iCode;
-			}
-			RoomMgr::GetInstance().Start();
-		}
-		catch (const std::exception& stError)
-		{
-			fprintf(stderr, "module init failed: %s\n", stError.what());
-			fflush(stderr);
-			return OI_ERR_FAIL;
-		}
-		catch (...)
-		{
-			fprintf(stderr, "module init failed: unknown exception\n");
-			fflush(stderr);
-			return OI_ERR_FAIL;
-		}
-		return OI_OK;
-	}();
+	iCode = ::OI::Base::StartFramework(pConfig);
 	if (iCode != OI_OK)
 	{
-		::OI::Base::StopFramework();
 		return iCode;
 	}
-	iCode = ::OI::Base::RunFramework();
+	iCode = ::OI::Base::RunFramework([&sRoom, &sMac, &sServer, iServerPort, bDrop, bTcp, iNicPort, &sBind]() -> int32_t
+	{
+		if (::OI::Log::Init() != OI_OK)
+		{
+			::OI::Log::InitLocal(NULL);
+		}
+		if (!RoomMgr::GetInstance().Prepare(sRoom, sMac, sServer, (uint16_t)iServerPort, bDrop, bTcp) || !NicMgr::GetInstance().Listen((uint16_t)iNicPort))
+		{
+			fprintf(stderr, "usage: lanroom-client --room name --mac aa:bb:cc:dd:ee:ff --nic-port N [--bind ip] [--server ip] [--server-port N]\n");
+			return 2;
+		}
+		int32_t iStatus = OI_OK;
+		if ((iStatus = RoomUdp::GetInstance().Init(sBind)) != OI_OK || (iStatus = RoomUdp::GetInstance().StartServer()) != OI_OK)
+		{
+			fprintf(stderr, "udp bind failed code=%d\n", iStatus);
+			return iStatus;
+		}
+		printf("lanroom client port %u\n", RoomUdp::GetInstance().LocalPort());
+		fflush(stdout);
+		if ((iStatus = RoomClient::GetInstance().Init()) != OI_OK)
+		{
+			fprintf(stderr, "RoomClient Init error code=%d\n", iStatus);
+			return iStatus;
+		}
+		if ((iStatus = RoomClient::GetInstance().UseHost(sServer)) != OI_OK ||
+		    (iStatus = RoomClient::GetInstance().Start()) != OI_OK)
+		{
+			fprintf(stderr, "RoomClient start failed code=%d\n", iStatus);
+			return iStatus;
+		}
+		RoomMgr::GetInstance().Start();
+		return OI_OK;
+	});
 	RoomMgr::GetInstance().Stop();
 	return iCode;
 }
