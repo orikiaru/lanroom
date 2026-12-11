@@ -3,3 +3,8 @@ build-clangd/
 build-clangd-win/
 build-clangd-linux/
 __pycache__/
+# openidea 每次 cmake 生成的模块组件入口和框架 SQL 脚本
+/modules/*/inc/oi_module_components.h
+/modules/*/oi_module_components.cmake
+/modules/*/generated/
+/module/
