@@ -2,13 +2,12 @@ cmake_minimum_required(VERSION 3.16)
 
 set(MODULE_SRCS
 	src/main.cpp
-	src/roomserver.cpp
-	src/roomudp.cpp
 	src/room_mgr.cpp
 	src/room.cpp
 	${CMAKE_SOURCE_DIR}/modules/include/lan_addr.cpp
 )
 add_executable(lanserver ${MODULE_SRCS})
+include(oi_module_components.cmake)
 set_target_properties(lanserver PROPERTIES OUTPUT_NAME lanroom-server)
 target_include_directories(lanserver PRIVATE
 	inc

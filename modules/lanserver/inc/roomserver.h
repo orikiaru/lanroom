@@ -23,9 +23,11 @@ class RoomServer : public OI::Rpc::ProtoSessionManager
   public:
 	~RoomServer() override;
 	int32_t Init() override;
+	void RegisterProtocols();
 	const std::string GetIDString() override;
 
   private:
+	// New protocol handler declarations are inserted here.
 	void OnAddSession(OI::Net::Session* pSession) override;
 	void OnDelSession(const OI::Net::Session* pSession) override;
 };

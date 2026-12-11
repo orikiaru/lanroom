@@ -30,13 +30,17 @@ const std::string RoomClient::GetIDString()
 
 int32_t RoomClient::Init()
 {
-	if (!m_bHandlersBound)
+	int32_t iCode = ::OI::Rpc::ProtoMultiClientManager::Init();
+	if (iCode != OI_OK)
 	{
-		RegisterNotifyHandler(&RoomClient::HandleRoomCast);
-		RegisterNotifyHandler(&RoomClient::HandleCarry);
-		m_bHandlersBound = true;
+		return iCode;
 	}
-	return ::OI::Rpc::ProtoMultiClientManager::Init();
+	return UseHost(m_sHost);
+}
+
+void RoomClient::SetHost(const std::string& sHost)
+{
+	m_sHost = sHost;
 }
 
 int32_t RoomClient::UseHost(const std::string& sHost)

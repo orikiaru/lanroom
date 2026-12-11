@@ -38,10 +38,6 @@ const std::string RoomServer::GetIDString()
 int32_t RoomServer::Init()
 {
 	RoomMgr::GetInstance().Init();
-	RegisterRpcHandler(&RoomServer::HandleJoin);
-	RegisterRpcHandler(&RoomServer::HandleHeartbeat);
-	RegisterRpcHandler(&RoomServer::HandleLeave);
-	RegisterNotifyHandler(&RoomServer::HandleCarry);
 	return ::OI::Rpc::ProtoSessionManager::Init();
 }
 

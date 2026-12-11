@@ -1,7 +1,29 @@
 // 一个 module 是一个进程。目录名是模块名的小写。
 
+component RoomServer Server {
+    rpc Join;
+    rpc Heartbeat;
+    rpc Leave;
+    notify Carry;
+}
+component ProbeUdp Server {
+    notify Probe;
+}
+component RoomUdp Server {
+    notify Punch;
+    notify Frame;
+}
+component RoomClient Client {
+    notify RoomCast;
+    notify Carry;
+}
+
 module LanServer {
+    component RoomServer;
+    component ProbeUdp;
 }
 
 module LanClient {
+    component RoomUdp;
+    component RoomClient;
 }

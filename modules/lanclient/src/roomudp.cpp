@@ -47,20 +47,19 @@ bool RoomUdp::Source(sid_t iSessionId, uint32_t& iIp, uint16_t& iPort)
 	co_return RoomMgr::GetInstance().Received(stRequest, iSourceIp, iSourcePort);
 }
 
-int32_t RoomUdp::Init(const std::string& sBind)
+void RoomUdp::SetBind(const std::string& sBind)
 {
-	if (!m_bHandlersBound)
-	{
-		RegisterNotifyHandler(&RoomUdp::HandlePunch);
-		RegisterNotifyHandler(&RoomUdp::HandleFrame);
-		m_bHandlersBound = true;
-	}
+	m_sBind = sBind;
+}
+
+int32_t RoomUdp::Init()
+{
 	int32_t iCode = ::OI::Rpc::ProtoSessionManager::Init();
 	if (iCode != OI_OK)
 	{
 		return iCode;
 	}
-	DefaultInit(sBind, "0", ::OI::Net::SESSION_TYPE_UDP);
+	DefaultInit(m_sBind, "0", ::OI::Net::SESSION_TYPE_UDP);
 	return OI_OK;
 }
 

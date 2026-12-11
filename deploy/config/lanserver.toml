@@ -16,7 +16,7 @@ type = "tcp"
 timeout_ms = 25000
 max_pending = 128
 
-[RoomUdp]
+[ProbeUdp]
 ip = "127.0.0.1"
 port = "17000"
 type = "udp"

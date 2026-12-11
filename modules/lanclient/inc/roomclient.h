@@ -14,6 +14,8 @@ class RoomClient : public OI::Rpc::ProtoMultiClientManager
   public:
 	~RoomClient() override;
 	int32_t Init() override;
+	void SetHost(const std::string& sHost);
+	void RegisterProtocols();
 	int32_t UseHost(const std::string& sHost);
 	const std::string GetIDString() override;
 
@@ -24,7 +26,8 @@ class RoomClient : public OI::Rpc::ProtoMultiClientManager
 	}
 
   private:
-	bool m_bHandlersBound = false;
+	std::string m_sHost;
+	// New protocol handler declarations are inserted here.
 	::OI::Rpc::RpcTask HandleRoomCast(const ::OI::Rpc::RpcContext& stContext, const ::OI::RpcData::RoomCastReq& stRequest);
 	::OI::Rpc::RpcTask HandleCarry(const ::OI::Rpc::RpcContext& stContext, const ::OI::RpcData::CarryReq& stRequest);
 };

@@ -1,9 +1,9 @@
-#include "roomserver.h"
-#include "roomudp.h"
+#include "probeudp.h"
 #include "oi_app.h"
 #include "oi_base.h"
 #include "oi_config.h"
 #include "oi_log.h"
+#include "oi_module_components.h"
 #include "oi_redis.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -41,19 +41,13 @@ int main(int iArgumentCount, char* vArguments[])
 			return iStatus;
 		}
 		::OI::Redis::RedisClient::GetInstance().StartClient();
-		if ((iStatus = RoomServer::GetInstance().Init()) != OI_OK || (iStatus = RoomServer::GetInstance().StartServer()) != OI_OK)
+		if ((iStatus = ModuleComponents::Start()) != OI_OK)
 		{
-			fprintf(stderr, "room rpc listen failed code=%d\n", iStatus);
-			return iStatus;
-		}
-		if ((iStatus = RoomUdp::GetInstance().Init()) != OI_OK || (iStatus = RoomUdp::GetInstance().StartServer()) != OI_OK)
-		{
-			fprintf(stderr, "udp bind failed code=%d\n", iStatus);
 			return iStatus;
 		}
 		std::string sIp;
-		::OI::Base::Config::GlobalConfig().GetAs("RoomUdp.ip", sIp);
-		printf("lanroom server listen %s:%u\n", sIp.c_str(), RoomUdp::GetInstance().LocalPort());
+		::OI::Base::Config::GlobalConfig().GetAs("ProbeUdp.ip", sIp);
+		printf("lanroom server listen %s:%u\n", sIp.c_str(), ProbeUdp::GetInstance().LocalPort());
 		fflush(stdout);
 		return OI_OK;
 	});

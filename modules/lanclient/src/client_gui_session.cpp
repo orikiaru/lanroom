@@ -104,6 +104,8 @@ int RunClientWindow(const char* pConfig, const std::string& sServer, int iPort, 
 	{
 		::OI::Log::InitLocal(NULL);
 	}
+	RoomUdp::GetInstance().RegisterProtocols();
+	RoomClient::GetInstance().RegisterProtocols();
 	::Lan::MacAddress stHostMac;
 	std::string sMac = stHostMac.FromUplink() ? stHostMac.Colon() : "";
 	TunMgr::GetInstance().Start();
@@ -207,24 +209,31 @@ int RunClientWindow(const char* pConfig, const std::string& sServer, int iPort, 
 						{
 							sResult = "房间名不能为空";
 						}
-						else if ((iInitCode = RoomUdp::GetInstance().Init(sBindLocal)) != OI_OK || (iInitCode = RoomUdp::GetInstance().StartServer()) != OI_OK)
+						else
 						{
-							sResult = "UDP 绑定失败 code=" + std::to_string(iInitCode);
+							RoomUdp::GetInstance().SetBind(sBindLocal);
+							if ((iInitCode = RoomUdp::GetInstance().Init()) != OI_OK || (iInitCode = RoomUdp::GetInstance().StartServer()) != OI_OK)
+							{
+								sResult = "UDP 绑定失败 code=" + std::to_string(iInitCode);
+							}
+							else
+							{
+								RoomClient::GetInstance().SetHost(sHost);
+								if ((iInitCode = RoomClient::GetInstance().Init()) != OI_OK)
+								{
+									sResult = "连接初始化失败 code=" + std::to_string(iInitCode);
+								}
+								else if ((iInitCode = RoomClient::GetInstance().Start()) != OI_OK)
+								{
+									sResult = "连接启动失败 code=" + std::to_string(iInitCode);
+								}
+								else
+								{
+									RoomMgr::GetInstance().Start();
+									bJoined.store(true);
+								}
+							}
 						}
-						else if ((iInitCode = RoomClient::GetInstance().Init()) != OI_OK)
-						{
-							sResult = "连接初始化失败 code=" + std::to_string(iInitCode);
-						}
-						    else if ((iInitCode = RoomClient::GetInstance().UseHost(sHost)) != OI_OK ||
-						             (iInitCode = RoomClient::GetInstance().Start()) != OI_OK)
-						    {
-							    sResult = "连接启动失败 code=" + std::to_string(iInitCode);
-						    }
-						    else
-						    {
-							    RoomMgr::GetInstance().Start();
-							    bJoined.store(true);
-						    }
 					    }
 				    }
 				    if (bOpen.load())

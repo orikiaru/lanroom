@@ -6,6 +6,7 @@
 #include "oi_app.h"
 #include "oi_base.h"
 #include "oi_log.h"
+#include "oi_module_components.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string>
@@ -93,25 +94,15 @@ int main(int iArgumentCount, char* vArguments[])
 			fprintf(stderr, "usage: lanroom-client --room name --mac aa:bb:cc:dd:ee:ff --nic-port N [--bind ip] [--server ip] [--server-port N]\n");
 			return 2;
 		}
-		int32_t iStatus = OI_OK;
-		if ((iStatus = RoomUdp::GetInstance().Init(sBind)) != OI_OK || (iStatus = RoomUdp::GetInstance().StartServer()) != OI_OK)
+		RoomUdp::GetInstance().SetBind(sBind);
+		RoomClient::GetInstance().SetHost(sServer);
+		int32_t iStatus = ModuleComponents::Start();
+		if (iStatus != OI_OK)
 		{
-			fprintf(stderr, "udp bind failed code=%d\n", iStatus);
 			return iStatus;
 		}
 		printf("lanroom client port %u\n", RoomUdp::GetInstance().LocalPort());
 		fflush(stdout);
-		if ((iStatus = RoomClient::GetInstance().Init()) != OI_OK)
-		{
-			fprintf(stderr, "RoomClient Init error code=%d\n", iStatus);
-			return iStatus;
-		}
-		if ((iStatus = RoomClient::GetInstance().UseHost(sServer)) != OI_OK ||
-		    (iStatus = RoomClient::GetInstance().Start()) != OI_OK)
-		{
-			fprintf(stderr, "RoomClient start failed code=%d\n", iStatus);
-			return iStatus;
-		}
 		RoomMgr::GetInstance().Start();
 		return OI_OK;
 	});

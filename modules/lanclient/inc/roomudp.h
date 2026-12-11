@@ -12,12 +12,14 @@ class RoomUdp : public ::OI::Rpc::ProtoSessionManager
 	DECLARE_SINGLETON(RoomUdp)
 	RoomUdp();
 
-	bool m_bHandlersBound = false;
+	std::string m_sBind = "0.0.0.0";
 	::OI::Rpc::RpcTask HandlePunch(const ::OI::Rpc::RpcContext& stContext, const ::OI::RpcData::PunchReq& stRequest);
 	::OI::Rpc::RpcTask HandleFrame(const ::OI::Rpc::RpcContext& stContext, const ::OI::RpcData::FrameReq& stRequest);
 
   public:
-	int32_t Init(const std::string& sBind);
+	int32_t Init() override;
+	void SetBind(const std::string& sBind);
+	void RegisterProtocols();
 	bool Source(sid_t iSessionId, uint32_t& iIp, uint16_t& iPort);
 	sid_t Peer(uint32_t iIp, uint16_t iPort)
 	{
@@ -31,6 +33,7 @@ class RoomUdp : public ::OI::Rpc::ProtoSessionManager
 	const std::string GetIDString() override;
 
   private:
+	// New protocol handler declarations are inserted here.
 	void OnAddSession(::OI::Net::Session* pSession) override;
 	void OnDelSession(const ::OI::Net::Session* pSession) override;
 };

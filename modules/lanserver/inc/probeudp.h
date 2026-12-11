@@ -6,14 +6,15 @@
 #include "oi_singleton.h"
 #include <string>
 
-class RoomUdp : public ::OI::Rpc::ProtoSessionManager
+class ProbeUdp : public ::OI::Rpc::ProtoSessionManager
 {
-	DECLARE_SINGLETON(RoomUdp)
-	RoomUdp();
+	DECLARE_SINGLETON(ProbeUdp)
+	ProbeUdp();
 
 	::OI::Rpc::RpcTask HandleProbe(const ::OI::Rpc::RpcContext& stContext, const ::OI::RpcData::ProbeReq& stRequest);
   public:
 	int32_t Init() override;
+	void RegisterProtocols();
 	bool Source(sid_t iSessionId, uint32_t& iIp, uint16_t& iPort);
 	sid_t Peer(uint32_t iIp, uint16_t iPort)
 	{
@@ -27,6 +28,7 @@ class RoomUdp : public ::OI::Rpc::ProtoSessionManager
 	const std::string GetIDString() override;
 
   private:
+	// New protocol handler declarations are inserted here.
 	void OnAddSession(::OI::Net::Session* pSession) override;
 	void OnDelSession(const ::OI::Net::Session* pSession) override;
 };
